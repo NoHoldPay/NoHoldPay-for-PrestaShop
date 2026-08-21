@@ -424,6 +424,42 @@ gate_inflight_not_a_failure() {
     fail_lines "an in-flight payment must not be recorded as a failure" "$findings"
 }
 
+# The settle tolerance is one minor unit per order, so the unit it counts decides
+# how much divergence between the order totals and the quote is admitted. That
+# unit belongs to the currency the payment was QUOTED in, which the row carries -
+# never the shop's ambient currency, which in the back office is the shop DEFAULT
+# and on a machine callback is whatever no session resolved to.
+#
+# THE RULE EXISTED AND WAS ENFORCED ON ONE FILE. A test in WebhookTest asserted
+# the webhook controller never handed the ambient precision to a settle object,
+# and it held - while the order-page Re-verify button and the reconciler's sweep
+# did exactly that for as long as they existed. On a shop defaulting to a
+# 0-decimal currency (JPY, KRW, VND, CLP, ISK) selling in a 2-decimal one, that
+# widens the allowance from 0.01 to 1.00 per order and can credit money that was
+# never received; on the reverse pairing it refuses carts the other path accepts.
+#
+# So the rule is checked where it belongs: on every SHIPPED file that constructs
+# a settle object. Tests construct one with a literal precision on purpose and
+# are not scanned.
+gate_settle_precision() {
+    local findings=""
+    local file
+
+    for file in $(grep -rl "new NoHoldPaySettle(" noholdpay 2>/dev/null); do
+        # The 8 lines after the constructor opening carry its arguments.
+        if ! grep -A 8 "new NoHoldPaySettle(" "$file" | grep -q "settlePrecisionFor"; then
+            findings="$findings$file: builds a settle object without the shared per-row precision resolver
+"
+        fi
+        if grep -A 8 "new NoHoldPaySettle(" "$file" | grep -q "computingPrecision()"; then
+            findings="$findings$file: hands an ambient computing precision to a settle object
+"
+        fi
+    done
+
+    fail_lines "settle tolerance must be sized from the payment's own currency" "$findings"
+}
+
 gate_explain_origin() {
     local findings=""
     local file
@@ -607,6 +643,7 @@ gate_no_serialize
 gate_webhook_no_display
 gate_raw_smallest_unit_fields
 gate_explain_origin
+gate_settle_precision
 gate_inflight_not_a_failure
 gate_plan_references
 gate_lib_required

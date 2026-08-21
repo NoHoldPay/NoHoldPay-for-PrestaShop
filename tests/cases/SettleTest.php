@@ -754,6 +754,116 @@ return function ($t) {
     );
 
     // ==================================================================
+    // apply - the tolerance is sized PER PAYMENT, not per settle object
+    // ==================================================================
+    //
+    // The tolerance is one minor unit per order, so the unit it counts decides
+    // how much divergence between the order totals and the quote is admitted.
+    // It was taken from a precision frozen when the settle object was BUILT,
+    // and one object legitimately outlives one payment: the reconciler holds a
+    // single instance and loops rows through it, and the webhook hands its own
+    // instance to that sweep. So every payment after the first was sized from
+    // whichever payment happened to build the object, and the two credit-capable
+    // paths that were not the webhook took the shop's AMBIENT currency for all
+    // of them.
+    //
+    // On a shop defaulting to a 0-decimal currency while selling in a 2-decimal
+    // one, that widens the allowance from 0.01 to 1.00 per order - enough to
+    // record a payment that arrived short and advance the order to paid.
+
+    // Currency 9 carries no decimals, currency 1 carries two.
+    $perRowPrecision = function (array $paymentRow) {
+        return ((int) $paymentRow['quoted_id_currency'] === 9) ? 0 : 2;
+    };
+
+    $mixed = $rig(
+        array(
+            11 => $snapshot(11, 100.99, 1),
+            21 => $snapshot(21, 100.99, 9),
+        ),
+        $perRowPrecision
+    );
+
+    // Two decimals: 0.99 of divergence is far outside one minor unit.
+    $twoDecimal = $mixed['settle']->apply(
+        $row(array('id_nhp_payment' => 42, 'quoted_amount' => '100.00', 'quoted_id_currency' => 1)),
+        array(11),
+        'confirmed',
+        array()
+    );
+    $t->false('a 0.99 divergence is refused at two decimals', $twoDecimal['applied']);
+    $t->eq(
+        'and is refused for not reconciling rather than for anything else',
+        $twoDecimal['refusal'],
+        NoHoldPaySettle::REFUSED_RECONCILE
+    );
+
+    // THE SAME OBJECT, a payment quoted in a currency with no decimals, where
+    // one minor unit really is 1.00. If the precision were still frozen from the
+    // call above this would be refused too - and before the fix, on the paths
+    // that are not the webhook, the freeze went the other way and admitted it.
+    $zeroDecimal = $mixed['settle']->apply(
+        $row(array('id_nhp_payment' => 43, 'quoted_amount' => '100.00', 'quoted_id_currency' => 9)),
+        array(21),
+        'confirmed',
+        array()
+    );
+    $t->true('the same settle object admits it at zero decimals', $zeroDecimal['applied']);
+
+    // And the other order round, so the test cannot pass by the object simply
+    // taking the LAST row rather than the right one.
+    $mixedAgain = $rig(
+        array(
+            31 => $snapshot(31, 100.99, 9),
+            41 => $snapshot(41, 100.99, 1),
+        ),
+        $perRowPrecision
+    );
+    $t->true(
+        'zero decimals first is still admitted',
+        $mixedAgain['settle']->apply(
+            $row(array('id_nhp_payment' => 44, 'quoted_amount' => '100.00', 'quoted_id_currency' => 9)),
+            array(31),
+            'confirmed',
+            array()
+        )['applied']
+    );
+    $t->false(
+        'and two decimals after it is still refused',
+        $mixedAgain['settle']->apply(
+            $row(array('id_nhp_payment' => 45, 'quoted_amount' => '100.00', 'quoted_id_currency' => 1)),
+            array(41),
+            'confirmed',
+            array()
+        )['applied']
+    );
+
+    // A resolver that answers something unusable must refuse rather than fall
+    // back to a guess. reconcile() already refuses a non-int precision; this
+    // proves the resolver seam does not quietly turn one into a default.
+    $unusable = $rig(
+        array(51 => $snapshot(51, 30.80, 1)),
+        function (array $paymentRow) {
+            return 'not an int';
+        }
+    );
+    $broken = $unusable['settle']->apply($row(array('id_nhp_payment' => 46)), array(51), 'confirmed', array());
+    $t->false('an unusable resolver answer refuses', $broken['applied']);
+    $t->eq(
+        'and names the precision as the fault',
+        $broken['refusal'],
+        NoHoldPaySettle::REFUSED_PRECISION
+    );
+
+    // A plain int is still a plain int. Every other case in this file relies on
+    // it, so the resolver seam must not have changed what they mean.
+    $fixed = $rig(array(61 => $snapshot(61, 30.80, 1)), 2);
+    $t->true(
+        'a fixed integer precision still works',
+        $fixed['settle']->apply($row(array('id_nhp_payment' => 47)), array(61), 'confirmed', array())['applied']
+    );
+
+    // ==================================================================
     // apply - the happy multi-order path
     // ==================================================================
     $happy = $rig(array(

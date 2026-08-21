@@ -861,11 +861,20 @@ class NoHoldPaySettle
     private $creditInFlight = false;
 
     /**
-     * @param NoHoldPayStore         $store
-     * @param NoHoldPayOrderGateway  $orders
-     * @param mixed                  $methodLabel      shown on the order payment row
-     * @param mixed                  $precision        the shop's computing precision
-     * @param mixed                  $confirmedStateId the paid state to move into
+     * A callable that answers the precision for ONE payment row, or null when a
+     * fixed precision was supplied instead.
+     *
+     * @var callable|null
+     */
+    private $precisionResolver = null;
+
+    /**
+     * @param NoHoldPayStore        $store
+     * @param NoHoldPayOrderGateway $orders
+     * @param mixed                 $methodLabel      shown on the order payment row
+     * @param mixed                 $precision        an int, or a callable taking the
+     *                                                payment row and answering one
+     * @param mixed                 $confirmedStateId the paid state to move into
      */
     public function __construct(
         NoHoldPayStore $store,
@@ -877,8 +886,46 @@ class NoHoldPaySettle
         $this->store = $store;
         $this->orders = $orders;
         $this->methodLabel = self::paymentMethodLabel($methodLabel);
-        $this->precision = is_int($precision) ? $precision : -1;
         $this->confirmedStateId = (int) $confirmedStateId;
+
+        // A CALLABLE, not just an int, because one settle object legitimately
+        // outlives one payment. The reconciler holds a single instance and
+        // loops rows through it, so a precision frozen at construction sizes
+        // every later payment's tolerance from whichever payment happened to
+        // build the object. An int is still accepted and still means exactly
+        // what it meant.
+        if (is_callable($precision)) {
+            $this->precisionResolver = $precision;
+            $this->precision = -1;
+        } else {
+            $this->precision = is_int($precision) ? $precision : -1;
+        }
+    }
+
+    /**
+     * The computing precision this payment's tolerance must be sized in.
+     *
+     * THE TOLERANCE IS ONE MINOR UNIT PER ORDER, so the unit it counts decides
+     * how much divergence between the order totals and the quote is admitted.
+     * That unit belongs to the currency the payment was QUOTED in, which the
+     * row carries. Sizing it from the shop's ambient currency instead widens
+     * the allowance a hundredfold on a shop whose default carries no decimals
+     * while its orders carry two, and refuses legitimate multi-package carts on
+     * the reverse pairing.
+     *
+     * @param array $row the payment row being settled
+     *
+     * @return int -1 when it could not be read, which reconcile() refuses on
+     */
+    private function precisionFor(array $row)
+    {
+        if ($this->precisionResolver === null) {
+            return $this->precision;
+        }
+
+        $resolved = call_user_func($this->precisionResolver, $row);
+
+        return is_int($resolved) ? $resolved : -1;
     }
 
     /**
@@ -933,7 +980,7 @@ class NoHoldPaySettle
             return $this->refuse(self::REFUSED_ORDER_SETTLED, $snapshots, null, $row);
         }
 
-        $check = self::reconcile($snapshots, $row, $this->precision);
+        $check = self::reconcile($snapshots, $row, $this->precisionFor($row));
         if ($check['ok'] !== true) {
             return $this->refuse($check['refusal'], $snapshots, $check['sum'], $row);
         }

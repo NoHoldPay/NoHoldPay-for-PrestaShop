@@ -350,7 +350,7 @@ class NoHoldPay extends PaymentModule
     {
         $this->name = 'noholdpay';
         $this->tab = 'payments_gateways';
-        $this->version = '1.0.1';
+        $this->version = '1.0.2';
         $this->author = 'NoHoldPay';
         $this->need_instance = 0;
         $this->bootstrap = true;
@@ -5765,7 +5765,9 @@ class NoHoldPay extends PaymentModule
                 $this->store(),
                 $this->gateway(),
                 $this->displayName,
-                $this->computingPrecision(),
+                // Per row, never frozen here: this one object serves the
+                // Re-verify button AND every payment the sweep loops through.
+                array(__CLASS__, 'settlePrecisionFor'),
                 $states->confirmedStateId()
             );
         }
@@ -5774,21 +5776,94 @@ class NoHoldPay extends PaymentModule
     }
 
     /**
-     * The shop's own computing precision.
+     * The computing precision ONE payment's settle tolerance must be sized in.
      *
-     * Handed to the settle object, which refuses rather than guesses when it is
-     * not a usable integer.
+     * ONE IMPLEMENTATION, SHARED BY ALL THREE CREDIT-CAPABLE PATHS - the
+     * webhook, the order-page Re-verify button, and the reconciler's sweep.
+     * That is the whole point of it being here. This rule was written down and
+     * pinned by a test that inspected the webhook controller alone, so the
+     * other two paths quietly sized their tolerance from the AMBIENT currency
+     * for as long as they existed.
      *
-     * @return int -1 when it could not be read
+     * The tolerance is one minor unit per order, so the unit it counts decides
+     * how much divergence between the order totals and the quote is admitted.
+     * That unit belongs to the currency the payment was QUOTED in, which the
+     * row carries and which the settle path already proves every order of the
+     * set shares. It is NOT the ambient one: PrestaShop answers its computing
+     * precision for the currency on the context, a machine callback has no
+     * session to have set one, and the back office sets it to the shop DEFAULT
+     * currency. On a shop whose default carries no decimals - JPY, KRW, VND,
+     * CLP, ISK - that widens the allowance from 0.01 to 1.00 against an order
+     * set quoted in one that carries two, and money gets credited that was
+     * never received. On the reverse pairing, a 3-decimal default like BHD, it
+     * refuses legitimate multi-package carts that the other path accepts, so
+     * the same payment gets two different answers depending on who settles it.
+     *
+     * Core rounded each order's total when the order was CREATED, in the
+     * currency the front office forces to equal the cart's, so the quoted
+     * currency is the same unit those totals were rounded to.
+     *
+     * @param array $row the stored payment row
+     *
+     * @return int -1 when it could not be read, which the settle path refuses on
      */
-    private function computingPrecision()
+    public static function settlePrecisionFor(array $row)
     {
+        $idCurrency = isset($row['quoted_id_currency']) ? (int) $row['quoted_id_currency'] : 0;
+
+        // A row carrying no currency at all is one the settle path refuses on
+        // its own quote check, and that refusal names the fault far better than
+        // an unusable-precision one would, so it is left to get there.
+        if ($idCurrency < 1) {
+            return self::ambientPrecision();
+        }
+
         try {
-            return (int) $this->context->getComputingPrecision();
+            $currency = new Currency($idCurrency);
+            if (!Validate::isLoadedObject($currency) || !is_numeric($currency->precision)) {
+                return -1;
+            }
+
+            $converter = new \PrestaShop\PrestaShop\Core\Localization\CLDR\ComputingPrecision();
+
+            return (int) $converter->getPrecision((int) $currency->precision);
         } catch (\Throwable $e) {
             return -1;
         }
     }
+
+    /**
+     * The shop's ambient computing precision.
+     *
+     * The fallback of last resort, and right only by coincidence - see
+     * settlePrecisionFor(). Static so the shared resolver above can reach it
+     * from a context that has no module instance.
+     *
+     * @return int -1 when it could not be read
+     */
+    private static function ambientPrecision()
+    {
+        try {
+            $context = Context::getContext();
+
+            // Core reads $this->currency->precision without checking it is
+            // there, so asking a context that has no currency emits a warning
+            // from inside PrestaShop. Harmless on a page, not harmless on the
+            // webhook: a warning printed before the output buffer opens sends
+            // headers, after which http_response_code() no-ops and a deliberate
+            // 503 is delivered as a 200, which retires a redelivery that would
+            // have settled. Refusing is the same answer the warning path
+            // reached anyway, minus the output.
+            if (!is_object($context) || !Validate::isLoadedObject($context->currency)) {
+                return -1;
+            }
+
+            return (int) $context->getComputingPrecision();
+        } catch (\Throwable $e) {
+            return -1;
+        }
+    }
+
 
     // -----------------------------------------------------------------------
     // Test connection

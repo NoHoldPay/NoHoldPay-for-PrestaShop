@@ -517,37 +517,50 @@ return function ($t) {
     );
 
     // The settle tolerance is one minor unit per order, so the unit it counts
-    // decides how much divergence is admitted. A machine callback has no
-    // session, so the ambient computing precision is the shop DEFAULT
-    // currency's - right only by coincidence. The payment's own row carries the
-    // currency it was quoted in, and the settle path proves every order of the
-    // set shares it.
+    // decides how much divergence is admitted. That unit belongs to the currency
+    // the payment was QUOTED in, which the row carries. The ambient computing
+    // precision is the shop DEFAULT currency's - a machine callback has no
+    // session, and the back office sets it to the default - so it is right only
+    // by coincidence.
+    //
+    // THIS RULE USED TO BE CHECKED IN THIS FILE ALONE, and that is exactly how
+    // the other two credit-capable paths came to break it: the order-page
+    // Re-verify button and the reconciler's sweep both sized their tolerance
+    // from the ambient currency for as long as they existed, while the docblock
+    // explaining the hazard sat here. The rule belongs to every file that builds
+    // a settle object, so the cross-file form is a static gate
+    // (gate_settle_precision) and what is left here is the local half.
     $t->true(
-        'the settle object is sized from the payment row',
-        strpos($webhook, '$this->settlePrecision($row)') !== false
+        'the precision is resolved per row and not frozen at construction',
+        strpos($webhook, "array('NoHoldPay', 'settlePrecisionFor')") !== false
+    );
+    $t->false(
+        'the ambient precision is never handed to the settle object',
+        strpos($webhook, 'computingPrecision()') !== false
+    );
+    // One settle object serves BOTH this delivery and the sweep it hands off to,
+    // and the sweep loops other payments through it. A precision frozen when the
+    // object was built therefore sized every one of those from whichever payment
+    // this delivery happened to be for.
+    $t->true(
+        'the same object is handed to the sweep',
+        strpos($webhook, '$this->settle(),') !== false
+    );
+
+    // The resolver itself lives on the module class so all three paths share one
+    // implementation rather than three copies of a rule that already drifted.
+    $moduleFile = dirname(dirname(__DIR__)) . '/noholdpay/noholdpay.php';
+    $moduleSource = is_file($moduleFile) ? (string) file_get_contents($moduleFile) : '';
+    $t->true(
+        'the shared resolver exists on the module class',
+        strpos($moduleSource, 'public static function settlePrecisionFor(array $row)') !== false
     );
     $t->true(
-        'and the row it is sized from is the one re-read under the lock',
-        strpos($webhook, '$this->settle($fresh)') !== false
+        'and reads the currency the payment was quoted in',
+        strpos($moduleSource, "\$row['quoted_id_currency']") !== false
     );
     $t->true(
-        'the precision comes from the currency the payment was quoted in',
-        strpos($webhook, "\$row['quoted_id_currency']") !== false
-    );
-    $t->true(
-        'and is converted through the same converter core uses',
-        strpos($webhook, 'PrestaShop\PrestaShop\Core\Localization\CLDR\ComputingPrecision()') !== false
-    );
-    $t->true(
-        'the ambient precision is never handed to the settle object directly',
-        strpos($webhook, '$this->computingPrecision(),') === false
-    );
-    // The ambient reading survives for one case only: a row that names no
-    // currency at all, which the settle path refuses on its own quote check and
-    // names better than a precision refusal would.
-    $t->eq(
-        'and survives in exactly one place, as the fallback',
-        substr_count($webhook, 'return $this->computingPrecision();'),
-        1
+        'and converts it through the same converter core uses',
+        strpos($moduleSource, 'Localization\\CLDR\\ComputingPrecision()') !== false
     );
 };

@@ -502,7 +502,7 @@ class NoHoldPayWebhookModuleFrontController extends ModuleFrontController
 
         // Built from the row re-read under the lock, so the tolerance it will
         // size is the one belonging to the currency THIS payment was quoted in.
-        $settle = $this->settle($fresh);
+        $settle = $this->settle();
         $result = $settle->apply(
             $fresh,
             $store->ordersForPayment((int) $fresh['id_nhp_payment']),
@@ -551,7 +551,7 @@ class NoHoldPayWebhookModuleFrontController extends ModuleFrontController
             $this->module->runOpportunisticMaintenance(
                 $this->shopId(),
                 $this->store(),
-                $this->settle($fresh),
+                $this->settle(),
                 $this->gateway(),
                 $this->api()
             );
@@ -1321,7 +1321,7 @@ class NoHoldPayWebhookModuleFrontController extends ModuleFrontController
      *
      * @return NoHoldPaySettle
      */
-    private function settle(array $row)
+    private function settle()
     {
         if ($this->settleInstance === null) {
             $states = new NoHoldPayStates($this->module->name);
@@ -1329,7 +1329,11 @@ class NoHoldPayWebhookModuleFrontController extends ModuleFrontController
                 $this->store(),
                 $this->gateway(),
                 $this->module->displayName,
-                $this->settlePrecision($row),
+                // PER ROW, and it used to be frozen on the first one. This same
+                // object is handed to the sweep below, which loops every other
+                // due payment through it, so a fixed precision sized all of
+                // them from whichever payment this delivery happened to be for.
+                array('NoHoldPay', 'settlePrecisionFor'),
                 $states->confirmedStateId()
             );
         }
@@ -1351,89 +1355,8 @@ class NoHoldPayWebhookModuleFrontController extends ModuleFrontController
         );
     }
 
-    /**
-     * The precision the settle tolerance for THIS payment must be sized in.
-     *
-     * The tolerance the settle path allows is one minor unit per order, so the
-     * unit it counts decides how much divergence between the order totals and
-     * the quote is admitted. That unit belongs to the currency the payment was
-     * QUOTED in, which the row carries and which the settle path already proves
-     * every order of the set shares. It is not the ambient one: PrestaShop
-     * answers its computing precision for the currency on the context, a
-     * machine callback has no session to have set one, and it therefore
-     * resolves to whatever this shop's default currency happens to be. On a
-     * shop whose default carries no decimals that would widen the allowance a
-     * hundredfold against an order set quoted in one that carries two, and on
-     * the reverse pairing it would refuse legitimate multi-package carts.
-     *
-     * Core rounded each order's total when the order was CREATED, in the
-     * currency the front office forces to equal the cart's, so the quoted
-     * currency is the same unit those totals were rounded to.
-     *
-     * @param array $row the stored payment row
-     *
-     * @return int -1 when it could not be read, which the settle object refuses
-     */
-    private function settlePrecision(array $row)
-    {
-        $idCurrency = isset($row['quoted_id_currency']) ? (int) $row['quoted_id_currency'] : 0;
 
-        // A row carrying no currency at all is one the settle path refuses on
-        // its own quote check, and that refusal names the fault far better than
-        // an unusable-precision one would, so it is left to get there.
-        if ($idCurrency < 1) {
-            return $this->computingPrecision();
-        }
 
-        return $this->currencyPrecision($idCurrency);
-    }
-
-    /**
-     * The computing precision of one currency, resolved the way core does it.
-     *
-     * Through PrestaShop's own converter rather than by reading the stored
-     * digit count directly, so that a shop whose core computes at some multiple
-     * of the display precision keeps agreeing with the totals it wrote.
-     *
-     * @param int $idCurrency
-     *
-     * @return int -1 when it could not be read, which the settle object refuses
-     */
-    private function currencyPrecision($idCurrency)
-    {
-        try {
-            $currency = new Currency((int) $idCurrency);
-            if (!Validate::isLoadedObject($currency) || !is_numeric($currency->precision)) {
-                return -1;
-            }
-
-            $converter = new \PrestaShop\PrestaShop\Core\Localization\CLDR\ComputingPrecision();
-
-            return (int) $converter->getPrecision((int) $currency->precision);
-        } catch (\Throwable $e) {
-            return -1;
-        }
-    }
-
-    /**
-     * The shop's own computing precision.
-     *
-     * The FALLBACK only, for a payment row that names no currency to size
-     * against. Handed to the settle object, which refuses rather than guesses
-     * when it is not a usable integer. It is memoised inside PrestaShop and
-     * reset nowhere, so whatever asked for it first in this request has already
-     * pinned it.
-     *
-     * @return int -1 when it could not be read, which the settle object refuses
-     */
-    private function computingPrecision()
-    {
-        try {
-            return (int) $this->context->getComputingPrecision();
-        } catch (\Throwable $e) {
-            return -1;
-        }
-    }
 
     /**
      * @param mixed $key
