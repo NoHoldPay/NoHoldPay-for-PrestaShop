@@ -1,0 +1,18 @@
+Hello {firstname},
+
+Thank you for your order {order_name} at {shop_name}.
+
+This order is waiting for a cryptocurrency payment and we have not received one
+yet. Open the payment page from your order history and send the amount it shows
+before the payment window closes. That page carries the address to pay, the
+exact amount and the time you have left.
+
+Once the payment has the confirmations the network asks for, the order moves on
+by itself and you get a second message.
+
+If you have already paid, there is nothing to do. Confirmations can take a
+while, and this message may have been sent while your payment was still on its
+way.
+
+{shop_name}
+{shop_url}

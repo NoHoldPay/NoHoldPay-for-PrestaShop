@@ -1,0 +1,97 @@
+/*
+ * Front-office styling for the buyer-facing NoHoldPay surfaces.
+ *
+ * Almost every rule is scoped under a nhp- class. A shop's theme is not ours to
+ * change, and a module that styles a bare element name changes pages it has
+ * nothing to do with. The one block that reaches into theme markup is the
+ * payment-option cap at the foot of this file, and it is keyed on an attribute
+ * that only this module's own options carry.
+ *
+ * Colour is never the only signal. Each panel carries a heading in words, so a
+ * buyer who cannot tell the tinted border from the plain one still reads the
+ * same thing. Nothing here sets a font family or a text colour, so the panels
+ * inherit whatever the merchant's theme already uses.
+ *
+ * Author    NoHoldPay
+ * Copyright NoHoldPay
+ * License   https://opensource.org/licenses/AFL-3.0 Academic Free License 3.0
+ */
+
+.nhp-return,
+.nhp-resume {
+    margin: 16px 0;
+    padding: 14px 16px;
+    border: 1px solid #d6dbdf;
+    border-left-width: 4px;
+    border-radius: 3px;
+}
+
+.nhp-return-title,
+.nhp-resume-title {
+    margin: 0 0 8px 0;
+    font-weight: bold;
+}
+
+.nhp-return-guidance,
+.nhp-resume-guidance {
+    margin: 0 0 10px 0;
+}
+
+.nhp-return-reference {
+    margin: 0 0 10px 0;
+}
+
+.nhp-return-resume,
+.nhp-resume-action {
+    margin: 0;
+}
+
+.nhp-return.nhp-stage-paid {
+    border-left-color: #24603a;
+}
+
+.nhp-return.nhp-stage-confirming,
+.nhp-return.nhp-stage-waiting {
+    border-left-color: #8a6100;
+}
+
+.nhp-return.nhp-stage-underpaid,
+.nhp-return.nhp-stage-expired,
+.nhp-return.nhp-stage-closed {
+    border-left-color: #8a1f1f;
+}
+
+/* ---------------------------------------------------------------------------
+ * The payment-option badge at the checkout.
+ *
+ * THE THEME DECIDES NOTHING ABOUT THIS IMAGE. Classic renders a payment option
+ * logo as a bare <img src loading="lazy"> inside the option label, with no
+ * class, no width and no height, on PrestaShop 8.0, 8.2 and 9.1 alike. So the
+ * file's own intrinsic size is what a buyer sees, and a merchant who pastes a
+ * 1000px logo into a coin group gets a 1000px checkout row. This is the only
+ * place that can stop it, because the merchant's image is theirs and no asset
+ * of ours is involved.
+ *
+ * SCOPE. The theme puts data-module-name on the radio input, and this module's
+ * option names are its own name, optionally followed by an underscore and a coin
+ * group slug. Two selectors rather than one prefix match, so a future module
+ * whose name merely STARTS with this one is never restyled by us.
+ *
+ * :has() IS THE ONLY WAY IN. The image sits in a label that is a sibling of the
+ * span holding the radio, so no descendant or sibling combinator reaches it from
+ * the attribute. A browser too old for :has() applies nothing here, and that
+ * costs nothing in the normal case: the badge this module ships is already
+ * 153x30, so only a merchant's own oversized image would be uncapped there.
+ *
+ * max-height with auto width keeps the merchant's aspect ratio; max-width is
+ * what catches an image that is short and enormously wide.
+ * ------------------------------------------------------------------------ */
+
+.payment-option:has(input[data-module-name="noholdpay"]) label img,
+.payment-option:has(input[data-module-name^="noholdpay_"]) label img {
+    max-height: 30px;
+    max-width: 180px;
+    width: auto;
+    height: auto;
+    margin: 4px 0;
+}

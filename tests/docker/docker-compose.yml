@@ -1,0 +1,78 @@
+# Local PrestaShop cells for integration testing.
+#
+# The cells deliberately differ in PHP version. There is no PHP 8.1 build of
+# 9.1.4 (every published 9.1.4 flashlight tag is 8.5), and assuming a common
+# PHP across cells would hide the entire PHP 8.4+ deprecation surface, which is
+# the failure mode that silently turns a deliberate 503 in the webhook into a
+# 200 and discards a confirmed payment.
+#
+#   ps91  9.1.4 on PHP 8.5   the deprecation ceiling, and the default PS 9 deploy
+#   ps82  8.2.7 on PHP 8.1   the mid cell
+#   ps80  8.0.5 on PHP 7.2   validates the declared syntax floor instead of asserting it
+#
+# Bring up one cell at a time:  docker compose up -d db ps91
+#
+# The module is copied in with `docker cp`, not bind-mounted. Docker Desktop on
+# this host has no file-sharing grant for ~/Documents, and a mount also masks
+# the image's own module tree. Use tests/docker/sync.sh after every edit.
+services:
+  db:
+    image: mariadb:11.4
+    environment:
+      MARIADB_ROOT_PASSWORD: nhproot
+      MARIADB_DATABASE: prestashop
+      MARIADB_USER: nhp
+      MARIADB_PASSWORD: nhp
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  ps91:
+    image: prestashop/prestashop-flashlight:9.1.4-8.5-nginx
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8091:80"
+    environment:
+      MYSQL_HOST: db
+      MYSQL_PORT: "3306"
+      MYSQL_USER: root
+      MYSQL_PASSWORD: nhproot
+      MYSQL_DATABASE: ps91
+      PS_DOMAIN: localhost:8091
+      DEBUG_MODE: "true"
+
+  ps82:
+    image: prestashop/prestashop-flashlight:8.2.7-8.1-nginx
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8082:80"
+    environment:
+      MYSQL_HOST: db
+      MYSQL_PORT: "3306"
+      MYSQL_USER: root
+      MYSQL_PASSWORD: nhproot
+      MYSQL_DATABASE: ps82
+      PS_DOMAIN: localhost:8082
+      DEBUG_MODE: "true"
+
+  ps80:
+    image: prestashop/prestashop-flashlight:8.0.5-7.2-nginx
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8080:80"
+    environment:
+      MYSQL_HOST: db
+      MYSQL_PORT: "3306"
+      MYSQL_USER: root
+      MYSQL_PASSWORD: nhproot
+      MYSQL_DATABASE: ps80
+      PS_DOMAIN: localhost:8080
+      DEBUG_MODE: "true"

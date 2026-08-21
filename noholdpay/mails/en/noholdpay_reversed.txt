@@ -1,0 +1,15 @@
+Hello {firstname},
+
+There is a problem with the payment for your order {order_name} at {shop_name}.
+
+The cryptocurrency payment for this order was seen on the blockchain and has
+since been reversed. That happens when the network drops the block a payment was
+recorded in, which undoes every transaction inside it. The coins went back to
+the wallet they were sent from, so nothing has been taken from you.
+
+The shop cannot undo this from its side and the order cannot be sent as things
+stand. Please contact the shop before you pay again, so that the order is not
+paid twice.
+
+{shop_name}
+{shop_url}

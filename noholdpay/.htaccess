@@ -1,0 +1,93 @@
+# NoHoldPay for PrestaShop - deny direct HTTP access to the module's own files.
+#
+# WHY THIS FILE EXISTS AT ALL
+#
+# PrestaShop 9 ships a modules/.htaccess whose FilesMatch already denies .php,
+# .log, .txt, .lock, .json, .yml, .yaml, .tpl, .twig and config.xml for every
+# module in the shop. PrestaShop 8 ships the same file with a much shorter list:
+# only .tpl, .twig and config.xml. One artifact serves both majors, so without a
+# module-level file the same module is protected on 9 and serves its own source
+# over HTTP on 8. This file is what makes the two behave alike, and it is
+# written to be a superset of both so it is never the weaker of the two rules in
+# force.
+#
+# THIS DOES NOT BLOCK THE MODULE'S FRONT CONTROLLERS
+#
+# A module front controller is never fetched as a file. The shop's own front
+# controller is the entry point and it resolves the controller by name, then
+# includes it from disk as a server-side include, which no HTTP-level access
+# rule can see. Denying controllers/front/webhook.php over HTTP therefore leaves
+# the webhook endpoint fully reachable at its normal module-action URL.
+#
+# The practical consequence is worth stating plainly, because it is the wrong
+# conclusion a merchant reaches first: if a webhook delivery comes back 403, the
+# cause is the URL form, the shop's maintenance mode or its geolocation rules.
+# It is not this file, and removing this file will not fix it.
+#
+# BOTH APACHE SYNTAXES ARE PRESENT ON PURPOSE
+#
+# Apache 2.2 and 2.4 use different and mutually unrecognised access directives,
+# and a merchant may be on either. Each block is guarded by the presence of
+# mod_authz_core, which exists only on 2.4, so exactly one of the two applies
+# and neither can raise a configuration error on the other version. This mirrors
+# what the PrestaShop core does in its own generated files.
+#
+# A server running nginx ignores this file entirely. That is expected: nginx
+# does not read per-directory access files, and a shop on nginx is protected by
+# its own location rules instead. The PrestaShop core has the same property.
+
+<FilesMatch "(\.php|\.log|\.txt|\.lock|\.json|\.yml|\.yaml|\.tpl|\.twig|\.md|\.sql|\.sh|\.dist|config\.xml|config_([a-z]+)\.xml)$">
+    # Apache 2.2
+    <IfModule !mod_authz_core.c>
+        Order deny,allow
+        Deny from all
+    </IfModule>
+
+    # Apache 2.4
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+</FilesMatch>
+
+# The Module Manager tile must never show a logo the merchant already replaced.
+#
+# Core builds that tile's image address itself, in fillLogo(), as a bare
+# modules/<name>/logo.png with no version and no query of any kind. Verified in
+# src/Adapter/Module/Module.php on 8.0.5, 8.2.7 and 9.1.4: the address is
+# identical on all three and it never changes when the file does. So there is no
+# core busting scheme to follow here, because core has none - and a shop serving
+# images with a long expiry hands the merchant a cached logo for as long as that
+# expiry lasts, with a hard refresh as the only way out. PrestaShop's own
+# generated .htaccess sets a month.
+#
+# Revalidation rather than no-store: the browser still keeps the file and still
+# asks, so a tile that has not changed costs a 304 and no bytes.
+#
+# THE mod_headers GUARD IS NOT THE WHOLE STORY. Header is a FileInfo directive,
+# so a docroot whose AllowOverride withholds FileInfo answers this whole
+# directory with a 500 rather than ignoring the line, and that would take the
+# module's stylesheets and images down with it. It is safe here for the same
+# concrete reason the Options line below is: PrestaShop's own generated
+# .htaccess at the shop root emits this exact construct - IfModule mod_headers,
+# a FilesMatch, and a Header set inside it - for its font files. A shop that
+# serves a single page has already proved its docroot permits this.
+#
+# A server running nginx ignores this, as it ignores the rules above. The
+# module's configuration page carries a second, independent fix for that case.
+<IfModule mod_headers.c>
+    <FilesMatch "^logo\.png$">
+        Header set Cache-Control "public, max-age=0, must-revalidate"
+    </FilesMatch>
+</IfModule>
+
+# Directory listing is denied separately from the file rules above. The index.php
+# stub in every directory covers the common case, but this covers the case where
+# the stub itself is unreachable because the rule above denied it.
+#
+# It is written bare rather than wrapped in an IfModule guard because the guard
+# would not help: the directive that fails on a locked-down server is refused by
+# AllowOverride, which no IfModule test can detect. It is safe here for a
+# concrete reason instead. PrestaShop's own generated .htaccess at the shop root
+# emits this exact directive unguarded, so a shop that serves a single page at
+# all has already proved its docroot permits it.
+Options -Indexes

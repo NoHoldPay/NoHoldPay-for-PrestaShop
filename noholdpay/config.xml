@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--
+    Cached module properties.
+
+    PrestaShop reads this file instead of instantiating the module when it lists
+    the module catalogue, and it is also what lets the scripts in upgrade/ run
+    on the first page load after an unzip rather than after a manual reinstall.
+
+    The version here must stay byte-identical to the version declared in
+    noholdpay.php. When the two disagree PrestaShop believes an upgrade is
+    pending and runs the upgrade scripts against a database that never changed.
+    It is VARCHAR(8) in the module table and sql_mode is empty, so a longer
+    value is truncated silently: plain three-part semver only, never a
+    pre-release suffix.
+
+    need_instance is 0 because nothing here needs the module object to build the
+    catalogue row. Setting it to 1 makes PrestaShop construct the module on
+    every load of the module manager, and buys nothing unless the row itself has
+    to display a computed warning.
+
+    Punctuation in every CDATA block is ASCII. This file is parsed as UTF-8 and
+    the strings reach the back office through two different escaping paths
+    across the supported PrestaShop majors.
+
+    Author    NoHoldPay
+    Copyright NoHoldPay
+    License   https://opensource.org/licenses/AFL-3.0 Academic Free License 3.0
+-->
+<module>
+    <name>noholdpay</name>
+    <displayName><![CDATA[NoHoldPay]]></displayName>
+    <version><![CDATA[1.0.1]]></version>
+    <description><![CDATA[Accept cryptocurrency payments straight to your own wallet. NoHoldPay never holds the funds.]]></description>
+    <author><![CDATA[NoHoldPay]]></author>
+    <tab><![CDATA[payments_gateways]]></tab>
+    <confirmUninstall><![CDATA[Uninstalling removes the payment method from your checkout. Your orders, their NoHoldPay payment history and the four NoHoldPay order states are all kept, so nothing already paid is lost. Your API key and webhook secret are deleted, so you have to enter them again if you reinstall.]]></confirmUninstall>
+    <is_configurable>1</is_configurable>
+    <need_instance>0</need_instance>
+    <limited_countries></limited_countries>
+</module>

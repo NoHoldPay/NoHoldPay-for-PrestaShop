@@ -1,0 +1,127 @@
+name: suite
+
+# The suite is the thing that has to run everywhere, so it runs inside the PHP
+# images themselves. The module declares a 7.2 syntax floor and is developed on
+# 8.5, and a 7.3-only builtin parses cleanly on a modern PHP and fatals only on
+# the merchant's host, so the floor is EXERCISED here rather than asserted in a
+# README.
+#
+# The images are driven with docker run from the host rather than through a job
+# container. A job container has to run the checkout action inside itself, which
+# means the image needs a node the action can start, and php:7.2-cli is old
+# enough for that to be the thing that breaks rather than anything about this
+# module. Driving docker from the host also matches how these runs are made on a
+# developer's machine.
+
+on:
+  push:
+    branches:
+      - '**'
+    tags:
+      - 'v*'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  suite:
+    name: php ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The floor, a middle version, and the version whose deprecations turn a
+        # deliberate 503 in the webhook into a silent 200.
+        php: ['7.2', '8.1', '8.5']
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The suite
+        run: |
+          docker run --rm -v "$PWD":/module -w /module "php:${{ matrix.php }}-cli" \
+            php -d error_reporting=E_ALL -d display_errors=1 tests/run.php
+
+      # The same suite with the optional extensions taken away. A money helper
+      # that answers differently depending on whether the merchant's host has
+      # bcmath is exactly the failure this second run exists to catch, and it has
+      # caught one. The functions are disabled by name rather than by building an
+      # image without them, so the run proves the fallback path is reached.
+      - name: The suite, without bcmath or mbstring
+        run: |
+          docker run --rm -v "$PWD":/module -w /module "php:${{ matrix.php }}-cli" \
+            php -d error_reporting=E_ALL -d display_errors=1 \
+                -d disable_functions=bccomp,bcadd,bcsub,mb_strcut,mb_strlen,mb_substr \
+                tests/run.php
+
+  gates:
+    name: static gates
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # The gates shell out to php -l, to find, grep, sed and cmp, and to the
+      # stub generator. They run on the runner itself because that is where all
+      # of those exist together.
+      - name: The toolchain the gates use
+        run: php -v
+
+      - name: The gates
+        run: bash tests/checks.sh
+
+  package:
+    name: package
+    runs-on: ubuntu-latest
+    needs: [suite, gates]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the archive
+        run: bash build.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: noholdpay-zip
+          path: noholdpay.zip
+          if-no-files-found: error
+
+  release:
+    name: release
+    runs-on: ubuntu-latest
+    needs: [package]
+    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the archive
+        run: bash build.sh
+
+      # The tag and the two places the module declares its version have to
+      # agree. build.sh already refuses a disagreement between config.xml and the
+      # module class, so this is the third leg: a tag naming a version the
+      # archive does not carry publishes a zip nobody can match to a release.
+      - name: The tag names the version in the archive
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          shipped="$(sed -n 's/.*<version><!\[CDATA\[\([^]]*\)\]\]><\/version>.*/\1/p' noholdpay/config.xml | head -1)"
+          if [ "$tag" != "$shipped" ]; then
+            printf 'tag %s does not match the packaged version %s\n' "$tag" "$shipped" >&2
+            exit 1
+          fi
+
+      # The GitHub CLI is on the runner already, so publishing brings in no
+      # third-party action. The module ships zero dependencies and its build has
+      # as few as it can.
+      - name: Attach the archive to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" \
+              --title "$GITHUB_REF_NAME" \
+              --notes "Install by uploading noholdpay.zip in Modules, Module Manager, Upload a module."
+          fi
+          gh release upload "$GITHUB_REF_NAME" noholdpay.zip --clobber

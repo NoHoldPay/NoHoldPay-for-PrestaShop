@@ -1,0 +1,30 @@
+# macOS
+.DS_Store
+._*
+
+# Editors
+.idea/
+.vscode/
+*.swp
+
+# The module ships zero dependencies. tests/checks.sh FAILS the build if any of
+# these exist, so these lines are only here to stop one being committed by
+# accident between the mistake and the next gate run.
+composer.json
+composer.lock
+vendor/
+
+# Packaged module archives
+*.zip
+*.tar.gz
+
+# Local container state
+tests/docker/.env
+
+# Probe screenshots. Development artifacts, not part of the module or its
+# verification: nothing in tests/ or noholdpay/ references them, and they are
+# rebuilt by re-running a probe. They are ignored rather than merely deleted
+# because they also render the configuration page, which shows the shop's
+# webhook URL token and the stored-key prefix - a local container's, but not
+# something to publish by habit.
+tests/probes/*.png

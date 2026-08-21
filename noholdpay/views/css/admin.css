@@ -1,0 +1,585 @@
+/*
+ * Back-office styling for the NoHoldPay configuration page.
+ *
+ * Every rule is scoped under one of this module's own panel classes. The back
+ * office is a shared page and a module that styles a bare element name changes
+ * how someone else's screen renders.
+ *
+ * The verdict rows are rendered by two panels rather than one - the faults above
+ * the settings form, the passes below the coin groups - so the rules that draw
+ * them carry both class names as well as the webhook panel's. Duplicating the
+ * declarations instead is how the two halves of one list end up looking like two
+ * different lists.
+ *
+ * The verdict colours are never the only signal. Each row also carries a word -
+ * OK, REVIEW or FIX - because a merchant reading this panel may be the one
+ * person on the team who cannot tell the red row from the green one.
+ *
+ * Author    NoHoldPay
+ * Copyright NoHoldPay
+ * License   https://opensource.org/licenses/AFL-3.0 Academic Free License 3.0
+ */
+
+.nhp-panel .nhp-summary,
+.nhp-start .nhp-summary,
+.nhp-attention .nhp-summary,
+.nhp-evidence .nhp-summary {
+    font-weight: bold;
+    margin: 0 0 10px 0;
+    padding: 8px 10px;
+    border-radius: 3px;
+}
+
+.nhp-panel .nhp-summary-ok,
+.nhp-start .nhp-summary-ok,
+.nhp-attention .nhp-summary-ok,
+.nhp-evidence .nhp-summary-ok {
+    background: #eef8f0;
+    color: #24603a;
+}
+
+.nhp-panel .nhp-summary-bad,
+.nhp-start .nhp-summary-bad,
+.nhp-attention .nhp-summary-bad,
+.nhp-evidence .nhp-summary-bad {
+    background: #fdefef;
+    color: #8a1f1f;
+}
+
+.nhp-panel .nhp-intro,
+.nhp-start .nhp-intro,
+.nhp-attention .nhp-intro,
+.nhp-evidence .nhp-intro,
+.nhp-panel .nhp-detail,
+.nhp-start .nhp-detail,
+.nhp-attention .nhp-detail,
+.nhp-evidence .nhp-detail {
+    color: #6c868e;
+}
+
+.nhp-panel .nhp-heading,
+.nhp-start .nhp-heading,
+.nhp-attention .nhp-heading,
+.nhp-evidence .nhp-heading {
+    margin-top: 0;
+    font-weight: bold;
+}
+
+.nhp-panel .nhp-checks,
+.nhp-start .nhp-checks,
+.nhp-attention .nhp-checks,
+.nhp-evidence .nhp-checks {
+    list-style: none;
+    margin: 0 0 10px 0;
+    padding: 0;
+}
+
+.nhp-panel .nhp-check,
+.nhp-start .nhp-check,
+.nhp-attention .nhp-check,
+.nhp-evidence .nhp-check {
+    display: table;
+    width: 100%;
+    padding: 8px 0;
+    border-top: 1px solid #eceeef;
+}
+
+.nhp-panel .nhp-check:first-child,
+.nhp-start .nhp-check:first-child,
+.nhp-attention .nhp-check:first-child,
+.nhp-evidence .nhp-check:first-child {
+    border-top: 0;
+}
+
+.nhp-panel .nhp-flag,
+.nhp-start .nhp-flag,
+.nhp-attention .nhp-flag,
+.nhp-evidence .nhp-flag,
+.nhp-panel .nhp-body,
+.nhp-start .nhp-body,
+.nhp-attention .nhp-body,
+.nhp-evidence .nhp-body {
+    display: table-cell;
+    vertical-align: top;
+}
+
+.nhp-panel .nhp-flag,
+.nhp-start .nhp-flag,
+.nhp-attention .nhp-flag,
+.nhp-evidence .nhp-flag {
+    width: 74px;
+    font-size: 11px;
+    font-weight: bold;
+    letter-spacing: 0.06em;
+    padding-top: 2px;
+}
+
+.nhp-panel .nhp-check-pass .nhp-flag,
+.nhp-start .nhp-check-pass .nhp-flag,
+.nhp-attention .nhp-check-pass .nhp-flag,
+.nhp-evidence .nhp-check-pass .nhp-flag {
+    color: #24603a;
+}
+
+.nhp-panel .nhp-check-warn .nhp-flag,
+.nhp-start .nhp-check-warn .nhp-flag,
+.nhp-attention .nhp-check-warn .nhp-flag,
+.nhp-evidence .nhp-check-warn .nhp-flag {
+    color: #8a6100;
+}
+
+.nhp-panel .nhp-check-fail .nhp-flag,
+.nhp-start .nhp-check-fail .nhp-flag,
+.nhp-attention .nhp-check-fail .nhp-flag,
+.nhp-evidence .nhp-check-fail .nhp-flag {
+    color: #8a1f1f;
+}
+
+.nhp-panel .nhp-title,
+.nhp-start .nhp-title,
+.nhp-attention .nhp-title,
+.nhp-evidence .nhp-title {
+    display: block;
+}
+
+.nhp-panel .nhp-check .nhp-detail,
+.nhp-start .nhp-check .nhp-detail,
+.nhp-attention .nhp-check .nhp-detail,
+.nhp-evidence .nhp-check .nhp-detail {
+    display: block;
+}
+
+/*
+ * The webhook address and its Copy button.
+ *
+ * The pair is a Bootstrap 3 input-group, which the admin theme already ships, so
+ * the only thing this file decides is how wide the group is. An input-group is
+ * display:table and its .form-control is a table-cell, so the width belongs on
+ * the GROUP and the field simply fills it. Sizing the field instead is what left
+ * the two stacked.
+ */
+
+.nhp-panel .nhp-copy-row {
+    /* Full width, no cap. This is the one value on the page the merchant is told
+       to copy somewhere else, it is longer than the API key, and unlike the API
+       key it is shown in clear. A cap here truncated the last ten characters of
+       the token, which is exactly the part that makes the address unique to this
+       shop. The credential fields lost their cap for this reason and this row
+       was missed at the time. */
+    width: 100%;
+    margin-bottom: 6px;
+}
+
+.nhp-panel .nhp-url {
+    font-family: monospace;
+}
+
+/*
+ * The confirmation has its height whether or not it has said anything yet, so
+ * the moment it speaks nothing below it moves. min-height rather than a fixed
+ * one, because the failure sentence is long enough to wrap on a narrow screen.
+ */
+
+.nhp-panel .nhp-copy-said {
+    display: block;
+    min-height: 20px;
+    margin: 0 0 10px 0;
+    color: #6c868e;
+}
+
+.nhp-panel .nhp-copy-said-bad {
+    color: #8a1f1f;
+    font-weight: bold;
+}
+
+.nhp-panel .nhp-result {
+    margin-left: 8px;
+}
+
+.nhp-panel .nhp-result-ok {
+    color: #24603a;
+    font-weight: bold;
+}
+
+.nhp-panel .nhp-result-bad {
+    color: #8a1f1f;
+    font-weight: bold;
+}
+
+/*
+ * The brand header, above every panel on the configuration page.
+ *
+ * A height and nothing else. The wordmark is a vector, so one declaration sizes
+ * it on every screen, and giving it a width as well would let a browser that
+ * rounds the two differently stretch it.
+ */
+
+.nhp-brand {
+    margin: 0 0 14px 0;
+}
+
+.nhp-brand .nhp-brand-mark {
+    height: 30px;
+    width: auto;
+    max-width: 100%;
+    display: block;
+}
+
+/*
+ * The first-run instructions and the collapsed evidence list.
+ *
+ * The disclosure marker is the browser's own. Overriding it would have to be
+ * done three times over for the three admin themes this module supports, and
+ * the default is the one that already looks native in all of them.
+ *
+ * BUT IT HAS TO BE PUT BACK FIRST. The admin theme's reset declares
+ * "summary { display: block }", among a list of elements it is normalising for
+ * old browsers, and a summary that is not display:list-item draws no triangle at
+ * all in any current browser. The result is a heading that toggles a section and
+ * gives no sign that it does. Restoring list-item is enough on its own: the
+ * marker type the browser already computes for a summary flips between the
+ * closed and open triangle by itself, so nothing here has to name either one.
+ */
+
+.nhp-start .nhp-steps {
+    margin: 0 0 6px 0;
+    padding-left: 22px;
+}
+
+.nhp-start .nhp-steps li {
+    margin-bottom: 6px;
+}
+
+.nhp-evidence .nhp-evidence-details > summary {
+    display: list-item;
+    list-style-position: outside;
+    margin-left: 1.1em;
+    cursor: pointer;
+    padding: 6px 0;
+    font-weight: bold;
+}
+
+.nhp-evidence .nhp-evidence-details[open] > summary {
+    margin-bottom: 6px;
+}
+
+.nhp-evidence .nhp-support-line {
+    margin-top: 12px;
+    font-family: monospace;
+}
+
+/*
+ * The panel on the order page. Scoped under its own class rather than reusing
+ * .nhp-panel, because the order page is a shared screen and this panel sits
+ * between other modules' panels rather than owning the page.
+ *
+ * THE ANSWER IS THE FIRST THING ON IT. A merchant opening an order asks whether
+ * they were paid, so that sentence is set larger than the panel's body text and
+ * carries a colour of its own. The colour is never the only signal: the sentence
+ * says "Paid" or "Not paid yet" in words, so the row still reads correctly to
+ * someone who cannot tell the green from the grey.
+ */
+
+/*
+ * No colour on the base rule. The stages that get one declare it below, and the
+ * rest inherit whatever the admin theme draws body text in - which is the right
+ * answer on all three of the themes this module supports and stays right if one
+ * of them changes.
+ */
+
+.nhp-order-panel .nhp-answer {
+    font-size: 18px;
+    font-weight: bold;
+    line-height: 1.3;
+    margin: 0 0 4px 0;
+}
+
+.nhp-order-panel .nhp-answer-paid {
+    color: #24603a;
+}
+
+.nhp-order-panel .nhp-answer-underpaid {
+    color: #8a5000;
+}
+
+.nhp-order-panel .nhp-answer-expired,
+.nhp-order-panel .nhp-answer-closed {
+    color: #6c868e;
+}
+
+.nhp-order-panel .nhp-answer-line {
+    margin: 0 0 14px 0;
+    color: #6c868e;
+}
+
+.nhp-order-panel .nhp-action {
+    margin-bottom: 6px;
+}
+
+/*
+ * The reference material, behind the browser's own disclosure.
+ *
+ * The marker has to be PUT BACK first. The admin theme's reset declares
+ * "summary { display: block }" among a list of elements it is normalising for
+ * old browsers, and a summary that is not display:list-item draws no triangle in
+ * any current browser - leaving a heading that toggles a section with no sign
+ * that it does. Restoring list-item is enough on its own, because the marker the
+ * browser already computes for a summary flips between the closed and the open
+ * triangle by itself.
+ */
+
+.nhp-order-panel .nhp-order-details > summary {
+    display: list-item;
+    list-style-position: outside;
+    margin-left: 1.1em;
+    cursor: pointer;
+    padding: 6px 0;
+    font-weight: bold;
+}
+
+.nhp-order-panel .nhp-order-details[open] > summary {
+    margin-bottom: 6px;
+}
+
+.nhp-order-panel .nhp-heading {
+    margin-top: 18px;
+    font-weight: bold;
+}
+
+.nhp-order-panel .nhp-detail {
+    color: #6c868e;
+}
+
+.nhp-order-panel .nhp-facts th {
+    width: 190px;
+    white-space: nowrap;
+}
+
+.nhp-order-panel .nhp-mono {
+    font-family: monospace;
+    word-break: break-all;
+}
+
+.nhp-order-panel .nhp-orders .nhp-current td {
+    font-weight: bold;
+}
+
+.nhp-order-panel .nhp-deliveries td,
+.nhp-order-panel .nhp-orders td {
+    vertical-align: top;
+}
+
+.nhp-order-panel .nhp-result {
+    margin-left: 8px;
+}
+
+.nhp-order-panel .nhp-result-ok {
+    color: #24603a;
+    font-weight: bold;
+}
+
+.nhp-order-panel .nhp-result-bad {
+    color: #8a1f1f;
+    font-weight: bold;
+}
+
+/* ---------------------------------------------------------------------------
+ * The coin-group builder
+ *
+ * The editor opens and closes by swapping a class rather than by having the
+ * script write an inline style, so every rule about how this panel looks stays
+ * in this file and the script never has to know what display value to restore.
+ * ------------------------------------------------------------------------ */
+
+.nhp-groups .nhp-intro,
+.nhp-groups .nhp-detail {
+    color: #6c868e;
+    margin-bottom: 12px;
+}
+
+.nhp-groups .nhp-group-table {
+    margin-bottom: 12px;
+}
+
+.nhp-groups .nhp-group-table td {
+    vertical-align: top;
+}
+
+.nhp-groups .nhp-col-order,
+.nhp-groups .nhp-col-actions {
+    white-space: nowrap;
+    width: 1%;
+}
+
+.nhp-groups .nhp-group-desc {
+    display: block;
+    color: #6c868e;
+}
+
+/* The coin list is a <code> element for its monospace and its wrapping, and
+   the back office inherits Bootstrap's styling for that tag: crimson text on
+   pink. On a configuration screen whose whole job is telling a merchant what is
+   wrong, a merchant's own correctly-saved coin list rendered in the same
+   colours as an error reads as one. Repainted neutral, keeping the monospace
+   that makes CHAIN:COIN pairs legible. */
+.nhp-groups .nhp-group-tokens {
+    display: block;
+    word-break: break-all;
+    margin-bottom: 4px;
+    color: #363a41;
+    background-color: #f4f6f7;
+    border: 1px solid #e3e7ea;
+    border-radius: 3px;
+    padding: 3px 6px;
+}
+
+.nhp-groups .nhp-group-rule {
+    display: block;
+    color: #6c868e;
+}
+
+.nhp-groups .nhp-group-disabled td {
+    opacity: 0.6;
+}
+
+.nhp-groups .nhp-group-broken td {
+    background: #fdf6f6;
+}
+
+.nhp-groups .nhp-group-editor {
+    display: none;
+    border-top: 1px solid #cfdde3;
+    padding-top: 14px;
+    margin-top: 6px;
+}
+
+.nhp-groups .nhp-group-editor-open {
+    display: block;
+}
+
+.nhp-groups .nhp-heading {
+    margin-top: 0;
+    font-weight: bold;
+}
+
+.nhp-groups .nhp-result {
+    margin-left: 8px;
+}
+
+.nhp-groups .nhp-result-ok {
+    color: #24603a;
+    font-weight: bold;
+}
+
+.nhp-groups .nhp-result-bad {
+    color: #8a1f1f;
+    font-weight: bold;
+}
+
+/* ---------------------------------------------------------------------------
+ * The settings form
+ *
+ * SCOPED BY THE FORM'S OWN CLASS. Core puts the module name on the form element
+ * it builds, so form.noholdpay is this module's settings form and nothing else
+ * on the shop. None of these rules can reach another module's screen.
+ *
+ * WHY THE CREDENTIAL ROWS NEED A RULE AT ALL. The wrapper around a password
+ * input is "input-group fixed-width-lg", which holds the field to 250px and
+ * leaves about 113px for the text once the key icon has taken its share. An API
+ * key is over forty characters. The module writes that wrapper itself now, to
+ * reach an attribute core does not emit, but it writes exactly what core writes
+ * and inherits the same 250px with it. Sizing a field to what it holds
+ * is most of what makes this page readable: the credentials are long, the
+ * minimum order total is four characters, and the width should say which is
+ * which before a merchant types anything.
+ *
+ * THE !important IS ANSWERING ONE. The admin theme declares
+ * ".bootstrap .fixed-width-lg { width: 160px !important }", which no amount of
+ * specificity beats, so a plain declaration here is simply ignored and the field
+ * stays 113px wide. It is scoped to a class this module puts on two rows of its
+ * own form, so it can reach nothing else on the shop.
+ *
+ * The width is the field's CONTENT rather than the column it sits in. 34em fits
+ * a key of about fifty characters at the size the back office draws these, and a
+ * field stretched to the full column would suggest something longer still
+ * belongs in it.
+ * ------------------------------------------------------------------------ */
+
+form.noholdpay .nhp-credential-row .input-group.fixed-width-lg {
+    /* A live key is pk_test_ or pk_live_ plus 64 hex, so 72 characters. This
+       input is type=password with no reveal control, so a merchant sees 72
+       bullets and cannot read the value back at any width. An earlier version of
+       this comment claimed they could, and that was wrong. Three reasons for the
+       width survive the masking: the bullets themselves overflow a short box, a
+       browser scrolls a too-small field under the caret while pasting, and every
+       other control in this form lines up on the same right edge. The column is
+       already wide enough, so a max-width here only threw room away.
+
+       Not em. The admin body font is 14px on PrestaShop 9 and 12px on 8.2, so
+       one em-based rule renders two different widths and neither is derived
+       from the thing being typed. The width of a credential field should follow
+       the credential, not the theme's type scale.
+
+       !important because the admin theme declares
+       .bootstrap .fixed-width-lg { width: 160px !important } and core hardcodes
+       that wrapper around every password input, where the field's own 'class'
+       cannot reach it. */
+    width: 100% !important;
+    max-width: none;
+}
+
+/* ---------------------------------------------------------------------------
+ * The two disclosures inside the settings form
+ *
+ * The marker is the browser's own. Overriding it would have to be done three
+ * times over for the three admin themes this module supports, and the default
+ * is the one that already looks native in all of them.
+ *
+ * The first rule undoes the column core wraps an html input in. Core has no way
+ * to render raw markup at the full width of a form, so it hands this group the
+ * same offset column every labelled field gets, and these rows carry their own
+ * label column inside.
+ * ------------------------------------------------------------------------ */
+
+form.noholdpay .nhp-disclosure-group > div {
+    width: 100%;
+    margin-left: 0;
+    padding-left: 0;
+    padding-right: 0;
+    float: none;
+}
+
+form.noholdpay .nhp-disclosure-note {
+    margin: 0 0 12px 0;
+    color: #6c868e;
+}
+
+form.noholdpay .nhp-disclosure {
+    border-top: 1px solid #eceeef;
+    padding-top: 10px;
+    margin-top: 10px;
+}
+
+form.noholdpay .nhp-disclosure-summary {
+    display: list-item;
+    list-style-position: outside;
+    margin-left: 1.1em;
+    cursor: pointer;
+    padding: 4px 0;
+    font-weight: bold;
+}
+
+form.noholdpay .nhp-disclosure-body {
+    padding-top: 14px;
+}
+
+form.noholdpay .nhp-disclosure-body .form-group:last-child {
+    margin-bottom: 0;
+}
+
+form.noholdpay .nhp-disclosure-body .nhp-wide {
+    /* The API endpoint. A URL the merchant has to be able to read back in full,
+       for the same reason the credential fields do, and capped in em it would
+       render two different widths across the two admin type scales. */
+    width: 100%;
+}
