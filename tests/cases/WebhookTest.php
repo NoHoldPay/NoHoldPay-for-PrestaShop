@@ -563,4 +563,22 @@ return function ($t) {
         'and converts it through the same converter core uses',
         strpos($moduleSource, 'Localization\\CLDR\\ComputingPrecision()') !== false
     );
+
+    // A payment held for a human must show on the order page, which reads the
+    // payment row and never the order notes. It must also stop showing there once
+    // the merchant has marked the order paid, because applied_at stays empty.
+    $held = substr($webhook, (int) strpos($webhook, 'private function holdForHuman('), 1600);
+    $t->true(
+        'a payment held for a human is stamped on its row',
+        strpos($held, "recordFailure((int) \$row['id_nhp_payment'], 'settle_manual_review')") !== false
+    );
+    $t->eq(
+        'with a stamp the order page has words for',
+        NoHoldPayFailures::classify('settle_manual_review'),
+        NoHoldPayFailures::CLASS_MANUAL_REVIEW
+    );
+    $t->true(
+        'and the order page drops it once the order is paid',
+        strpos($moduleSource, 'if ($paid && $failureClass === NoHoldPayFailures::CLASS_MANUAL_REVIEW) {') !== false
+    );
 };

@@ -350,7 +350,7 @@ class NoHoldPay extends PaymentModule
     {
         $this->name = 'noholdpay';
         $this->tab = 'payments_gateways';
-        $this->version = '1.0.2';
+        $this->version = '1.0.3';
         $this->author = 'NoHoldPay';
         $this->need_instance = 0;
         $this->bootstrap = true;
@@ -4967,6 +4967,14 @@ class NoHoldPay extends PaymentModule
         $failureTitle = '';
         if ($failureBanner) {
             $failureClass = NoHoldPayFailures::classify($failureCode);
+
+            // A payment left for the merchant to decide is never applied by this
+            // module, so the stamp above stays empty for good. The merchant has
+            // decided once the order is paid, and the warning goes with it.
+            if ($paid && $failureClass === NoHoldPayFailures::CLASS_MANUAL_REVIEW) {
+                $failureBanner = false;
+            }
+
             if ($failureClass !== NoHoldPayFailures::CLASS_UNKNOWN) {
                 $failureTitle = NoHoldPayFailures::titleFor($failureClass);
             }

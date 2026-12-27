@@ -29,7 +29,7 @@
 <module>
     <name>noholdpay</name>
     <displayName><![CDATA[NoHoldPay]]></displayName>
-    <version><![CDATA[1.0.2]]></version>
+    <version><![CDATA[1.0.3]]></version>
     <description><![CDATA[Accept cryptocurrency payments straight to your own wallet. NoHoldPay never holds the funds.]]></description>
     <author><![CDATA[NoHoldPay]]></author>
     <tab><![CDATA[payments_gateways]]></tab>

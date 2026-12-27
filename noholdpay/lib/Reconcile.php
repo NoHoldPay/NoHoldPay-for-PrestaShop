@@ -1281,10 +1281,17 @@ class NoHoldPayReconcile
         $idPayment = self::rowId($row);
         $reason = isset($verdict['reason']) ? $verdict['reason'] : '';
 
-        $text = is_string($note) && $note !== '' ? $note : $this->heldNote($verdict, $status);
+        $given = is_string($note) && $note !== '';
+        $text = $given ? $note : $this->heldNote($verdict, $status);
 
+        // A note is only given for a confirmed payment this module must not record
+        // on its own. It takes the stamp the webhook uses for the same decision, so
+        // a later pass keeps the warning on the order page instead of blurring it.
         $this->noteOrders($this->orderIdsFor($idPayment), $text);
-        $this->store->recordFailure($idPayment, self::reason('reconcile:' . $reason));
+        $this->store->recordFailure(
+            $idPayment,
+            $given ? 'settle_manual_review' : self::reason('reconcile:' . $reason)
+        );
 
         return self::outcome(self::OUTCOME_HELD, $verdict['verdict'], self::reason($reason), $status);
     }

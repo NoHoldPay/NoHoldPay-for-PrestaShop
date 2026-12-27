@@ -30,6 +30,7 @@ return function ($t) {
 
         // --- the allowlist, everything else. Nothing recorded, ever. ---
         ['a merchant-accepted shortfall records nothing', $ctx(['confirmation_type' => 'manual']), false, null, $HOLD],
+        ['a merchant-accepted shortfall on the other settle event records nothing', $ctx(['event' => 'payment.overpaid', 'confirmation_type' => 'manual', 'display_shortfall' => '1 USDT']), false, null, $HOLD],
         ['a plausible-looking unknown kind records nothing', $ctx(['confirmation_type' => 'partial']), false, null, $HOLD],
         ['a future versioned kind records nothing', $ctx(['confirmation_type' => 'partial_settlement_v2']), false, null, $HOLD],
         ['a single space is not the empty string', $ctx(['confirmation_type' => ' ']), false, null, $HOLD],

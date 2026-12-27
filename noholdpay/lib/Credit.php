@@ -167,6 +167,16 @@ class NoHoldPayCredit
         // recased value is not a kind we have read, and widening the match to
         // absorb it is how a future kind gets credited by accident.
         if (!in_array($confirmationType, self::$creditableConfirmationTypes, true)) {
+            // A kind we do know, and still never credit: the merchant accepted
+            // less than the quote, and only they know what to record for it.
+            if ($confirmationType === 'manual') {
+                return self::hold(
+                    'NoHoldPay: you accepted this payment by hand (manual) although less arrived than this '
+                    . 'order requires. The order was NOT marked paid. Record the amount you actually '
+                    . 'received, then mark the order paid yourself.' . self::figures($context)
+                );
+            }
+
             return self::hold(self::unknownShapeNote(self::label($confirmationType), $context));
         }
 

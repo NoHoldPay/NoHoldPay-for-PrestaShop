@@ -692,6 +692,11 @@ class NoHoldPayWebhookModuleFrontController extends ModuleFrontController
         $this->quietly('manual_review_note', function () use ($row, $note) {
             $this->noteOrders($this->store()->ordersForPayment((int) $row['id_nhp_payment']), $note);
         });
+        // On the payment row as well, because that is what the panel on the order
+        // page reads. Without it the merchant sees only that the window closed.
+        $this->quietly('manual_review_stamp', function () use ($row) {
+            $this->store()->recordFailure((int) $row['id_nhp_payment'], 'settle_manual_review');
+        });
         $this->alert('settle_manual_review', $note, array());
         $this->recordDelivery(
             $deliveryId,

@@ -1024,6 +1024,34 @@ return function ($t) {
         strpos($p['orders']->notes[0][1], 'NOT marked paid') !== false
     );
 
+    // A shortfall accepted by hand. The stamp is the one the order page turns into
+    // "Payment needs a human", the same as when the webhook makes this decision.
+    $p = $build();
+    $candidate = $row();
+    $p['client']->answers = array($confirmed(array('confirmation_type' => 'manual')));
+    $p['store']->fresh = $candidate;
+    $p['store']->orderIds = array(11);
+    $byHand = $p['reconciler']->reconcileOne($candidate);
+    $t->eq('a shortfall accepted by hand is held', $byHand['outcome'], NoHoldPayReconcile::OUTCOME_HELD);
+    $t->eq('and never credited', count($p['settle']->applied), 0);
+    $t->true('its note says who accepted it', strpos($p['orders']->notes[0][1], 'accepted this payment by hand') !== false);
+    $t->eq('its stamp is the manual review one', $p['store']->writes[0][2], 'settle_manual_review');
+    $t->eq(
+        'which the order page shows as a payment that needs a human',
+        NoHoldPayFailures::classify($p['store']->writes[0][2]),
+        NoHoldPayFailures::CLASS_MANUAL_REVIEW
+    );
+
+    // A customer who paid in full, only late: confirmed, no transaction listed,
+    // expiry long past. It settles like any other payment.
+    $p = $build();
+    $candidate = $row(array('expired_at' => $stamp(900000)));
+    $p['client']->answers = array($confirmed(array('confirmation_type' => 'full', 'transactions' => array())));
+    $p['store']->fresh = $candidate;
+    $p['store']->orderIds = array(11);
+    $late = $p['reconciler']->reconcileOne($candidate);
+    $t->eq('a late payment in full settles', $late['outcome'], NoHoldPayReconcile::OUTCOME_SETTLED);
+
     // -------------------------------------------------------------------
     // transient -> nothing happens. Not one write, not one call.
     // -------------------------------------------------------------------
